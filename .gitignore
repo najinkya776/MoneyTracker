@@ -1,0 +1,53 @@
+# Flutter
+**/android/local.properties
+**/android/.gradle/
+**/android/app/google-services.json
+**/ios/Runner/GoogleService-Info.plist
+**/ios/.generated/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.dart_tool/
+**/.packages
+**/pubspec.lock
+**/build/
+**/.idea/
+**/*.iml
+
+# Dart
+**/*.dart.js
+**/*.dart.js.deps
+**/*.dart.js.map
+**/*.g.dart
+**/*.freezed.dart
+
+# Firebase
+**/firebase-credentials.json
+**/firebase_app_id_file.json
+**/google-services.json
+**/lib/firebase_options.dart
+
+# Python backend
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.env
+backend/firebase-credentials.json
+backend/.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets — never commit these
+*.pem
+*.key
+*.p12
+*.jks

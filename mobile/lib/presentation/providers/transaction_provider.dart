@@ -38,6 +38,26 @@ final spendByCategoryProvider = FutureProvider.family<Map<String, double>, DateR
   return repo.getSpendByCategory(range.from, range.to);
 });
 
+final summaryForRangeProvider = FutureProvider.family<Map<String, double>, DateRange>((ref, range) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  return repo.getSummary(range.from, range.to);
+});
+
+final dailyTotalsProvider = FutureProvider.family<Map<String, Map<String, double>>, DateRange>((ref, range) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  return repo.getDailyTotals(range.from, range.to);
+});
+
+final topMerchantsProvider = FutureProvider.family<List<MapEntry<String, double>>, DateRange>((ref, range) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  return repo.getTopMerchants(range.from, range.to);
+});
+
+final monthlyTrendProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  return repo.getMonthlyTotals();
+});
+
 class TransactionNotifier extends StateNotifier<AsyncValue<void>> {
   final TransactionRepository _repo;
   final Ref _ref;

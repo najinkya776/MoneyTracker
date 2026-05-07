@@ -62,6 +62,26 @@ class AccountRepository {
     return accounts.fold<double>(0.0, (sum, a) => sum + a.currentBalance);
   }
 
+  Future<List<Account>> getPending(String userId) async {
+    final db = await _db;
+    final rows = await db.query(
+      'accounts',
+      where: 'user_id = ? AND sync_status = ?',
+      whereArgs: [userId, 'pending'],
+    );
+    return rows.map(_fromMap).toList();
+  }
+
+  Future<void> markSynced(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.execute(
+      'UPDATE accounts SET sync_status = ? WHERE id IN ($placeholders)',
+      ['synced', ...ids],
+    );
+  }
+
   static String _typeStr(AccountType t) =>
       const ['bank', 'credit_card', 'cash', 'wallet'][t.index];
 

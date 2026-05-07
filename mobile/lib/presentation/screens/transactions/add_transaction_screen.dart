@@ -10,6 +10,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../providers/transaction_provider.dart';
 import '../../providers/account_provider.dart';
 import '../../../data/repositories/category_repository.dart';
+import '../../../services/receipt_service.dart';
+import 'receipt_scanner_screen.dart';
 
 class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({super.key});
@@ -117,6 +119,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
           onPressed: () => context.pop(),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.camera_alt_outlined),
+            tooltip: 'Scan receipt',
+            onPressed: _scanReceipt,
+          ),
           TextButton(
             onPressed: _saving ? null : _save,
             child: _saving
@@ -239,6 +246,25 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
       builder: (_) => _CategoryPicker(categories: cats),
     );
     if (picked != null) setState(() => _selectedCategory = picked);
+  }
+
+  Future<void> _scanReceipt() async {
+    final data = await Navigator.push<ReceiptData>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ReceiptScannerScreen(),
+        fullscreenDialog: true,
+      ),
+    );
+    if (data == null || !mounted) return;
+    setState(() {
+      _amountCtrl.text = data.amount.toStringAsFixed(2);
+      _descCtrl.text = data.description;
+      _merchantCtrl.text = data.merchant ?? '';
+      _date = data.date;
+      _type = TransactionType.debit;
+      _tabController.animateTo(0);
+    });
   }
 
   Future<void> _pickDate() async {

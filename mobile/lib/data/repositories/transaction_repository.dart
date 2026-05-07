@@ -135,6 +135,109 @@ class TransactionRepository {
     return {for (final r in rows) (r['category_id'] as String? ?? 'Uncategorized'): (r['total'] as num).toDouble()};
   }
 
+  /// Returns {yyyy-MM-dd → {debit: X, credit: Y}} for the given range.
+  Future<Map<String, Map<String, double>>> getDailyTotals(DateTime from, DateTime to) async {
+    final db = await _db;
+    final rows = await db.rawQuery(
+      '''SELECT strftime('%Y-%m-%d', transaction_date) as day, type, SUM(amount) as total
+         FROM transactions
+         WHERE is_deleted = 0 AND transaction_date >= ? AND transaction_date <= ?
+         GROUP BY day, type''',
+      [from.toIso8601String(), to.toIso8601String()],
+    );
+    final result = <String, Map<String, double>>{};
+    for (final r in rows) {
+      final day = r['day'] as String;
+      final type = r['type'] as String;
+      result[day] ??= {};
+      result[day]![type] = (r['total'] as num).toDouble();
+    }
+    return result;
+  }
+
+  /// Top merchants by spend for the period.
+  Future<List<MapEntry<String, double>>> getTopMerchants(DateTime from, DateTime to, {int limit = 5}) async {
+    final db = await _db;
+    final rows = await db.rawQuery(
+      '''SELECT COALESCE(merchant, description) as name, SUM(amount) as total
+         FROM transactions
+         WHERE is_deleted = 0 AND type = 'debit'
+           AND transaction_date >= ? AND transaction_date <= ?
+           AND (merchant IS NOT NULL OR description IS NOT NULL)
+         GROUP BY name ORDER BY total DESC LIMIT ?''',
+      [from.toIso8601String(), to.toIso8601String(), limit],
+    );
+    return rows
+        .map((r) => MapEntry(r['name'] as String? ?? '—', (r['total'] as num).toDouble()))
+        .toList();
+  }
+
+  /// Income + expense totals for the last [months] calendar months.
+  Future<List<Map<String, dynamic>>> getMonthlyTotals({int months = 6}) async {
+    final db = await _db;
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month - months + 1, 1);
+    final rows = await db.rawQuery(
+      '''SELECT strftime('%Y-%m', transaction_date) as month, type, SUM(amount) as total
+         FROM transactions
+         WHERE is_deleted = 0 AND transaction_date >= ?
+         GROUP BY month, type ORDER BY month ASC''',
+      [from.toIso8601String()],
+    );
+    final byMonth = <String, Map<String, double>>{};
+    for (final r in rows) {
+      final month = r['month'] as String;
+      final type = r['type'] as String;
+      byMonth[month] ??= {'income': 0.0, 'expense': 0.0};
+      if (type == 'credit') byMonth[month]!['income'] = (r['total'] as num).toDouble();
+      if (type == 'debit') byMonth[month]!['expense'] = (r['total'] as num).toDouble();
+    }
+    return byMonth.entries
+        .map((e) => {'month': e.key, 'income': e.value['income']!, 'expense': e.value['expense']!})
+        .toList();
+  }
+
+  /// Build a CSV string for all transactions in the range.
+  Future<String> exportCsv(DateTime from, DateTime to) async {
+    final txns = await getAll(from: from, to: to, limit: 5000);
+    final buf = StringBuffer();
+    buf.writeln('Date,Description,Merchant,Type,Amount,Currency,Source,Notes');
+    for (final t in txns) {
+      String esc(String? s) => '"${(s ?? '').replaceAll('"', '""')}"';
+      buf.writeln([
+        t.transactionDate.toIso8601String().substring(0, 10),
+        esc(t.description),
+        esc(t.merchant),
+        t.type == TransactionType.debit ? 'Expense' : 'Income',
+        t.amount.toStringAsFixed(2),
+        t.currency,
+        t.source.name,
+        esc(t.notes),
+      ].join(','));
+    }
+    return buf.toString();
+  }
+
+  Future<List<Transaction>> getPending(String userId) async {
+    final db = await _db;
+    final rows = await db.query(
+      'transactions',
+      where: 'user_id = ? AND sync_status = ? AND is_deleted = 0',
+      whereArgs: [userId, 'pending'],
+    );
+    return rows.map(_fromMap).toList();
+  }
+
+  Future<void> markSynced(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.execute(
+      'UPDATE transactions SET sync_status = ? WHERE id IN ($placeholders)',
+      ['synced', ...ids],
+    );
+  }
+
   static String _typeStr(TransactionType t) =>
       const ['debit', 'credit', 'transfer'][t.index];
 

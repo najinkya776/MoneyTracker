@@ -11,6 +11,9 @@ import '../../presentation/screens/accounts/add_account_screen.dart';
 import '../../presentation/screens/budgets/budgets_screen.dart';
 import '../../presentation/screens/reports/reports_screen.dart';
 import '../../presentation/screens/settings/settings_screen.dart';
+import '../../presentation/screens/settings/connect_gmail_screen.dart';
+import '../../presentation/screens/settings/sms_import_screen.dart';
+import '../../presentation/screens/budgets/add_budget_screen.dart';
 import '../../presentation/widgets/main_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -37,6 +40,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           key: state.pageKey,
           fullscreenDialog: true,
           child: const AddAccountScreen(),
+        ),
+      ),
+      GoRoute(path: '/connect-gmail', builder: (_, __) => const ConnectGmailScreen()),
+      GoRoute(path: '/sms-import', builder: (_, __) => const SmsImportScreen()),
+      GoRoute(
+        path: '/add-budget',
+        pageBuilder: (_, state) => MaterialPage(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: AddBudgetScreen(existing: state.extra as Budget?),
         ),
       ),
       ShellRoute(

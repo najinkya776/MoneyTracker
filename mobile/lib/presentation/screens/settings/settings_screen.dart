@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/gmail_provider.dart';
+import '../../providers/sync_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -50,19 +52,12 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Change PIN',
             onTap: () => context.push('/pin-setup'),
           ),
-          _SettingsTile(
-            icon: Icons.email_outlined,
-            title: 'Connect Gmail',
-            subtitle: 'Auto-import bank transactions',
-            onTap: () {},
-            trailing: const Icon(Icons.lock_clock_outlined, size: 16, color: AppColors.textHint),
-          ),
+          _GmailTile(),
           _SettingsTile(
             icon: Icons.sms_outlined,
             title: 'SMS Auto-import',
             subtitle: 'Read bank SMS alerts',
-            onTap: () {},
-            trailing: const Icon(Icons.lock_clock_outlined, size: 16, color: AppColors.textHint),
+            onTap: () => context.push('/sms-import'),
           ),
           _SettingsTile(
             icon: Icons.currency_rupee,
@@ -83,9 +78,10 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsTile(
             icon: Icons.download_outlined,
             title: 'Export Data',
-            subtitle: 'CSV or PDF',
+            subtitle: 'CSV — see Reports screen',
             onTap: () {},
           ),
+          _SyncTile(),
           const Divider(),
           _SettingsTile(
             icon: Icons.logout,
@@ -119,6 +115,69 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 20),
         ],
       ),
+    );
+  }
+}
+
+class _SyncTile extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncNotifierProvider);
+    final lastSynced = sync.lastSyncedAt;
+    final subtitle = sync.syncing
+        ? 'Syncing…'
+        : lastSynced != null
+            ? 'Last synced: ${_ago(lastSynced)}'
+            : 'Not yet synced';
+
+    return ListTile(
+      leading: sync.syncing
+          ? const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.sync, color: AppColors.textSecondary),
+      title: const Text('Sync to Cloud'),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 13)),
+      trailing: sync.syncing
+          ? null
+          : IconButton(
+              icon: const Icon(Icons.sync, color: AppColors.primary),
+              onPressed: () => ref.read(syncNotifierProvider.notifier).sync(),
+            ),
+      onTap: sync.syncing
+          ? null
+          : () => ref.read(syncNotifierProvider.notifier).sync(),
+    );
+  }
+
+  static String _ago(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}
+
+class _GmailTile extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statusAsync = ref.watch(gmailStatusProvider);
+    final connected = statusAsync.maybeWhen(data: (s) => s.connected, orElse: () => false);
+    return ListTile(
+      leading: Icon(Icons.email_outlined,
+          color: connected ? AppColors.income : AppColors.textSecondary),
+      title: const Text('Connect Gmail'),
+      subtitle: Text(
+        connected ? 'Connected — tap to sync' : 'Auto-import bank transactions',
+        style: const TextStyle(fontSize: 13),
+      ),
+      trailing: connected
+          ? const Icon(Icons.check_circle, color: AppColors.income, size: 18)
+          : const Icon(Icons.chevron_right, color: AppColors.textHint),
+      onTap: () => context.push('/connect-gmail'),
     );
   }
 }

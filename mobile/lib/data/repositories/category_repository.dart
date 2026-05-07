@@ -99,6 +99,26 @@ class CategoryRepository {
     return _fromMap(map);
   }
 
+  Future<List<Category>> getPending() async {
+    final db = await _db;
+    final rows = await db.query(
+      'categories',
+      where: 'sync_status = ? AND is_system = 0',
+      whereArgs: ['pending'],
+    );
+    return rows.map(_fromMap).toList();
+  }
+
+  Future<void> markSynced(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _db;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.execute(
+      'UPDATE categories SET sync_status = ? WHERE id IN ($placeholders)',
+      ['synced', ...ids],
+    );
+  }
+
   static Category _fromMap(Map<String, dynamic> m) => Category(
         id: m['id'] as String,
         userId: m['user_id'] as String?,
